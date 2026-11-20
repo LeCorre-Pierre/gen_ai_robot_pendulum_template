@@ -1,0 +1,21 @@
+# --- Python / simulation ---------------------------------------------
+__pycache__/
+*.pyc
+sim/.venv/
+sim/.mplconfig/
+
+# --- Firmware : sorties de compilation -------------------------------
+# Les makefiles de Debug/ sont versionnes (ils decrivent le build),
+# les objets et binaires non : ils se regenerent avec build.ps1.
+stm32wb5mm-dk/build.log
+stm32wb5mm-dk/.tmpbuild/
+stm32wb5mm-dk/Debug/**/*.o
+stm32wb5mm-dk/Debug/**/*.d
+stm32wb5mm-dk/Debug/**/*.su
+stm32wb5mm-dk/Debug/**/*.cyclo
+stm32wb5mm-dk/Debug/*.elf
+stm32wb5mm-dk/Debug/*.map
+stm32wb5mm-dk/Debug/*.list
+
+# --- divers -----------------------------------------------------------
+.tmp/
