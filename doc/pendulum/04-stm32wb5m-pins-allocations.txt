@@ -1,0 +1,181 @@
+================================================================================
+ STM32WB5MMG (LGA86) - ALLOCATION DES BROCHES
+================================================================================
+ Projet      : Robot pendule inverse a deux roues
+ Version     : 3.0  (encodeurs materiels TIM1/TIM2, PWM TIM16/LPTIM1, FreeRTOS)
+ Date        : 2026-11-19
+ Carte       : MB1292B / STM32WB5MM-DK
+ MCU         : STM32WB5MMGHx, LGA86, Cortex-M4 @ 64 MHz
+ Reference   : 08-pin-allocation.md (forme lisible) et 03-boards-interfaces.md
+ Compagnon   : 05-stm32wb5m.ioc (meme allocation, format CubeMX)
+
+ Changements v3.0 :
+   - Les deux encodeurs passent en interface quadrature MATERIELLE.
+     TIM1 = encodeur gauche (PD14/PD15), TIM2 = encodeur droit (PA15/PB3).
+   - Le PWM quitte TIM1 : gauche sur LPTIM1 (PC1), droit sur TIM16 (PE0).
+   - La base de temps 200 Hz passe sur LPTIM2, et TIM17 devient la base de
+     temps du HAL : SysTick appartient a FreeRTOS.
+   - Les quatre broches du decodage logiciel v2 (PA0, PC10, PC11, PE3) sont
+     liberees.
+
+ Format du tableau : champs separes par "|", une broche par ligne.
+ PIN | POS | TYPE | SIGNAL_CUBEMX | LABEL | CONNECTEUR | DEF | NOTES
+================================================================================
+
+SECTION 1 - HORLOGES
+--------------------------------------------------------------------------------
+HSE            = 32 MHz (cristal interne au module)
+LSE            = 32.768 kHz (interne au module, non utilise en v1)
+SYSCLK         = 64 MHz  (HSE / PLLM 2 * PLLN 16 = 256 MHz VCO / PLLR 4)
+HCLK           = 64 MHz
+APB1 / APB2    = 64 MHz
+Source sysclk  = PLL
+Flash latency  = 3 wait states
+
+SECTION 2 - PERIPHERIQUES ACTIFS
+--------------------------------------------------------------------------------
+PERIPHERIQUE | INSTANCE | CONFIGURATION                            | BROCHES
+ADC1         | ADC1     | 3 canaux reguliers, 12 bits, 39.5 cycles  | PA5, PC3, PA2
+I2C3         | I2C3     | 400 kHz, 7 bits, mode rapide              | PB13, PB11
+SPI1         | SPI1     | Maitre, 8 bits, mode 0, 8 MHz, NSS soft   | PA1, PA7, PB4
+USART1       | USART1   | 115200 8N1, TX+RX, pas de flux            | PB6, PB7
+TIM1         | TIM1     | Encodeur quadrature, 16 bits, filtre 4    | PD14, PD15
+TIM2         | TIM2     | Encodeur quadrature, 32 bits, filtre 4    | PA15, PB3
+TIM16        | TIM16    | PWM CH1, 20 kHz, ARR 3199, PSC 0          | PE0
+TIM17        | TIM17    | Base de temps HAL, 1 kHz, PSC 63, ARR 999 | aucune
+LPTIM1       | LPTIM1   | PWM continu, PCLK1, ARR 3200, CMP variable| PC1
+LPTIM2       | LPTIM2   | Reveil 200 Hz, PCLK1/128, ARR 2499        | aucune
+IWDG         | IWDG     | Prescaler 32, reload 500 (500 ms)         | aucune
+FREERTOS     | -        | Preemptif, tick 1 kHz, heap 16 Ko         | aucune
+SYS          | SYS      | SWD + timebase TIM17                      | PA13, PA14
+RCC          | RCC      | HSE + PLL                                 | aucune
+
+SECTION 3 - ALLOCATION DES BROCHES
+--------------------------------------------------------------------------------
+PIN  |  POS | TYPE        | SIGNAL_CUBEMX    | LABEL        | CONNECTEUR     | DEF | NOTES
+PA1  |    2 | SPI         | S_SPI1_SCK       | OLED_SCK     | OLED           | -   | horloge ecran 8 MHz
+PA2  |    1 | ADC         | ADC1_IN7         | VBAT_SENSE   | H5: A1         | -   | diviseur 100k/22k
+PA5  |   54 | ADC         | ADC1_IN10        | CS_LEFT      | H2: A2         | -   | courant gauche 1.65 V/A
+PA7  |   52 | SPI         | S_SPI1_MOSI      | OLED_MOSI    | OLED           | -   | donnees ecran, partage LED RGB
+PA13 |   25 | SYS         | SYS_JTMS-SWDIO   | SWDIO        | CN7-2          | -   | debug
+PA14 |   26 | SYS         | SYS_JTCK-SWCLK   | SWCLK        | CN7-4          | -   | debug
+PA15 |   27 | TIM_QEI     | S_TIM2_CH1       | ENC_RIGHT_CHA| CN5-14         | -   | encodeur droit A
+PB2  |   48 | GPIO_OUTPUT | GPIO_Output      | BRAKE_RIGHT  | H2: D7         | 0   | frein droit, actif haut
+PB3  |   21 | TIM_QEI     | S_TIM2_CH2       | ENC_RIGHT_CHB| CN7-6 (brasure)| -   | encodeur droit B, SWO perdu
+PB4  |   20 | SPI         | S_SPI1_MISO      | OLED_MISO    | OLED           | -   | MISO, non utilise par l'ecran
+PB6  |   39 | USART_TX    | USART1_TX        | VCP_TX       | CN11           | -   | telemetrie
+PB7  |   18 | USART_RX    | USART1_RX        | VCP_RX       | CN11           | -   | commandes
+PB11 |   46 | I2C         | I2C3_SDA         | IMU_SDA      | interne        | -   | capteurs embarques
+PB13 |   35 | I2C         | I2C3_SCL         | IMU_SCL      | interne        | -   | capteurs embarques
+PC1  |    9 | LPTIM_PWM   | LPTIM1_OUT       | PWM_LEFT     | H2: A3         | 0   | PWM gauche, 20 kHz
+PC3  |    7 | ADC         | ADC1_IN4         | CS_RIGHT     | H2: A0         | -   | courant droit 1.65 V/A
+PC8  |   83 | GPIO_OUTPUT | GPIO_Output      | OLED_RST     | OLED           | 1   | reset ecran, actif bas
+PC9  |   69 | GPIO_OUTPUT | GPIO_Output      | OLED_DC      | OLED           | 0   | data/command
+PC12 |   24 | GPIO_EXTI   | GPXTI12          | BTN_B1       | interne        | -   | bouton 1, actif bas
+PC13 |   40 | GPIO_EXTI   | GPXTI13          | BTN_B2       | interne        | -   | bouton 2, actif bas
+PD2  |   68 | GPIO_EXTI   | GPXTI2           | IMU_DRDY     | interne        | -   | donnee prete IMU, reveille la boucle
+PD12 |   66 | GPIO_OUTPUT | GPIO_Output      | DIR_LEFT     | H2: D2         | 0   | sens moteur gauche
+PD13 |   65 | GPIO_OUTPUT | GPIO_Output      | BRAKE_LEFT   | H2: D8         | 0   | frein gauche, actif haut
+PD14 |   63 | TIM_QEI     | S_TIM1_CH1       | ENC_LEFT_CHA | Arduino D3     | -   | encodeur gauche A
+PD15 |   76 | TIM_QEI     | S_TIM1_CH2       | ENC_LEFT_CHB | Arduino D9     | -   | encodeur gauche B
+PE0  |   79 | TIM_PWM     | S_TIM16_CH1      | PWM_RIGHT    | H2: D6         | 0   | PWM droit, 20 kHz
+PE4  |   42 | GPIO_OUTPUT | GPIO_Output      | DIR_RIGHT    | H2: D4         | 0   | sens moteur droit (PE4, pas PE3)
+PH0  |   61 | GPIO_OUTPUT | GPIO_Output      | OLED_CS      | OLED           | 1   | chip select, actif bas
+PH1  |   62 | GPIO_OUTPUT | GPIO_Output      | LED_SEL      | interne        | 0   | selection LED RGB/IR
+
+TOTAL : 29 broches allouees sur 73 E/S disponibles.
+
+SECTION 4 - NAPPE H2 : SHIELD VERS CARTE
+--------------------------------------------------------------------------------
+Lecture : broche du SHIELD -> broche de la CARTE.
+Reperage par FONCTION : les noms de broches ne correspondent pas.
+
+FONCTION      | SHIELD | CARTE | MCU  | FIL
+PWM gauche    | D3     | A3    | PC1  | S1 gris
+PWM droit     | D11    | D6    | PE0  | S2 gris
+DIR gauche    | D12    | D2    | PD12 | S3 gris
+DIR droit     | D13    | D4    | PE4  | S4 gris
+BRAKE gauche  | D9     | D8    | PD13 | S5 gris
+BRAKE droit   | D8     | D7    | PB2  | S6 gris
+CS gauche     | A0     | A2    | PA5  | S7 gris
+CS droit      | A1     | A0    | PC3  | S8 gris
++12 V         | VIN    | VIN (CN2-8) | - | rouge
++5 V          | 5V     | 5V (CN2-5)  | - | orange
+GND           | GND    | GND (CN2-6) | - | noir
+
+Le pont "Vin Connect" du shield doit rester soude.
+
+SECTION 5 - ENCODEURS
+--------------------------------------------------------------------------------
+VOIE              | MCU  | BORNE           | TIMER
+Encodeur gauche A | PD14 | Arduino D3      | TIM1_CH1
+Encodeur gauche B | PD15 | Arduino D9      | TIM1_CH2
+Encodeur droit A  | PA15 | STMod+ 14       | TIM2_CH1
+Encodeur droit B  | PB3  | CN7-6 (Tag-Connect) | TIM2_CH2
+
+PB3 impose une brasure sur le footprint Tag-Connect et la desactivation de la
+trace SWO. Aucun autre canal TIM2_CH2 n'est disponible (PA1 est pris par
+l'ecran, PB10 est CH3).
+
+SECTION 6 - STMOD+ (CN5)
+--------------------------------------------------------------------------------
+PIN CN5 | MCU  | USAGE
+7       | PB8  | I2C1_SCL (option H6, MPU-6050)
+10      | PA10 | I2C1_SDA (option H6, MPU-6050)
+14      | PA15 | encodeur droit A (H4)
+5, 6    | GND / +5V | alimentation encodeur gauche (H3)
+15, 16  | +5V / GND | alimentation encodeur droit (H4)
+17, 18  | PC11 / PC10 | LIBRES (anciens encodeurs logiciels v2)
+19      | PA5  | LIBRE (ancienne mesure batterie v2, deplacee en A1)
+20      | PC1  | LIBRE (PC1 est utilise en A3 cote Arduino)
+
+SECTION 7 - BROCHES RESERVEES (non configurees)
+--------------------------------------------------------------------------------
+PIN  |  POS | USAGE PREVU                        | RAISON
+PB8  |   14 | I2C1_SCL option H6                 | pas de 3.3 V sur CN5
+PA10 |   28 | I2C1_SDA option H6                 | idem
+PC0  |    8 | LPUART1_RX (D0)                    | libre
+PB5  |   19 | LPUART1_TX (D1)                    | libre
+PB10 |   47 | LPUART1/SPI2 (D5)                  | libre, TIM2_CH3 non utilise
+PA4  |   55 | D10 (SPI1_NSS alternatif)          | libre, non relie a l'ecran
+PB14 PB15 PA0 PA6 PD0 PD1 PD4 PD8 PB12 PC2 PC10 PC11 | STMod+ divers | libres
+PD9  |   74 | INT VL53L0X                        | capteur non utilise
+PE1  |   64 | DRDY STTS22H                       | capteur non utilise
+PE3  |   72 | STMod+ 11 INT                      | libre
+PA8 PA9             | SAI1 micro MEMS                | non utilise
+PA11 PA12           | USB FS                         | non utilise
+PC6 PC7 PD10 PD11   | Touchkey                       | non utilise
+PD3 PA3 PB9 PD5 PD6 PD7 | QSPI flash 128 Mbit        | non utilise
+
+SECTION 8 - INTERRUPTIONS ET PRIORITES (contexte FreeRTOS)
+--------------------------------------------------------------------------------
+IRQ              | PRIORITE | SOURCE                  | NOTE
+TIM17_IRQn       | 0        | base de temps HAL       | uwTick, jamais d'API RTOS
+EXTI2_IRQn       | 5        | IMU_DRDY (PD2)          | reveil de la boucle rapide (API FromISR)
+LPTIM2_IRQn      | 6        | reveil tache lente 200 Hz | API FromISR autorisee
+USART1_IRQn      | 6        | console / telemetrie    | API FromISR autorisee
+EXTI15_10_IRQn   | 6        | boutons PC12/PC13       | API FromISR autorisee
+SysTick          | 15       | tick FreeRTOS           | appartient a l'ordonnanceur
+PendSV           | 15       | commutation de contexte | FreeRTOS
+
+REGLE : configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY = 5.
+Toute ISR de priorite 0 a 4 ne doit jamais appeler une fonction FreeRTOS.
+
+SECTION 9 - REGLES DE COHERENCE
+--------------------------------------------------------------------------------
+R1  Chaque broche a exactement un proprietaire.
+R2  TIM1 et TIM2 sont exclusivement des encodeurs : aucun canal de ces timers
+    ne peut produire de PWM a frequence fixe (le compteur est clocke par
+    l'encodeur, pas par CK_INT).
+R3  PA1, PA7 et PB4 sont dediees au SPI1 de l'OLED : aucune autre fonction.
+R4  Le PWM vient de deux peripheriques differents (TIM16 et LPTIM1) : pas de
+    synchronisation de phase, sans consequence sur deux moteurs independants.
+R5  SysTick appartient a FreeRTOS : la base de temps HAL est TIM17.
+R6  PB3 desactive la trace SWO.
+R7  PH1 reste bas : le pilote de LED RGB partage PA7 avec l'ecran.
+R8  Ce fichier, 05-stm32wb5m.ioc et 08-pin-allocation.md doivent rester
+    identiques ; tools/validate_ioc.py verifie la coherence.
+
+================================================================================
+ FIN DU FICHIER
+================================================================================
